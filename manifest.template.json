@@ -1,0 +1,427 @@
+{
+  "apiVersion": "beeftv.plugin/v3",
+  "id": "custom-zealman-panel",
+  "name": "Zealman 面板工作流 API",
+  "version": "1.0.0",
+  "author": "huasun47",
+  "description": "直接对接 AutoDL Zealman ComfyUI 控制面板 /api/workflow/generate 与 /api/workflow/result，原生支持语义化 ref_image_0..8 / ref_audio_0..2、比例与时长参数，无需改写 ComfyUI 工作流节点。",
+  "permissions": [
+    "generation.run"
+  ],
+  "configuration": {
+    "fields": [
+      {
+        "name": "apiKey",
+        "type": "secret",
+        "label": "API Key（可填 zealman）",
+        "description": "Zealman 面板默认免密钥，可任意填 zealman 或留占位符",
+        "required": true
+      }
+    ]
+  },
+  "contributes": {
+    "providers": [
+      {
+        "id": "custom-zealman-video",
+        "label": "Zealman 面板工作流 · 视频",
+        "capabilities": [
+          "video"
+        ],
+        "scopes": [
+          "user.custom-channel",
+          "canvas",
+          "creation",
+          "agent"
+        ],
+        "baseUrl": "__ZEALMAN_BASE_URL__",
+        "auth": {
+          "type": "header",
+          "header": "X-Zealman-Client",
+          "field": "apiKey",
+          "prefix": ""
+        },
+        "parameters": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "required": true,
+            "mapping": "input_values.prompt",
+            "description": "视频生成提示词"
+          },
+          {
+            "name": "duration",
+            "type": "integer",
+            "mapping": "input_values.value / seconds",
+            "description": "视频时长（秒）"
+          },
+          {
+            "name": "aspectRatio",
+            "type": "string",
+            "mapping": "input_values.aspect_ratio / aspect_ratio_2",
+            "description": "画幅比例（自动映射为 Zealman 选项，如 1:1 -> 1:1 (Square)）"
+          },
+          {
+            "name": "images",
+            "type": "media[]",
+            "mapping": "input_values.ref_image_N",
+            "description": "参考图数组（最多 9 张，映射为 ref_image_0..8）"
+          },
+          {
+            "name": "videos",
+            "type": "media[]",
+            "mapping": "input_values.ref_video_0",
+            "description": "参考视频（映射为 ref_video_0）"
+          },
+          {
+            "name": "audios",
+            "type": "media[]",
+            "mapping": "input_values.ref_audio_N",
+            "description": "参考音频数组（最多 3 段，映射为 ref_audio_0..2）"
+          }
+        ],
+        "variables": [
+          {
+            "name": "zealmanRatio",
+            "value": {
+              "$switch": {
+                "cases": [
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "1:1"] },
+                    "then": "1:1 (Square)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "16:9"] },
+                    "then": "16:9 (Widescreen)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "9:16"] },
+                    "then": "9:16 (Portrait Widescreen)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "4:3"] },
+                    "then": "4:3 (Standard)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "3:4"] },
+                    "then": "3:4 (Portrait Standard)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "3:2"] },
+                    "then": "3:2 (Photo)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "2:3"] },
+                    "then": "2:3 (Portrait Photo)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "21:9"] },
+                    "then": "21:9 (Ultrawide)"
+                  }
+                ],
+                "default": ""
+              }
+            }
+          }
+        ],
+        "create": {
+          "method": "POST",
+          "originPath": true,
+          "path": "/api/workflow/generate",
+          "body": {
+            "source": "api",
+            "workflow_id": { "$ref": "request.model" },
+            "input_values": {
+              "$merge": [
+                {
+                  "prompt": { "$ref": "request.prompt" },
+                  "aspect_ratio": { "$omitEmpty": { "$ref": "vars.zealmanRatio" } },
+                  "aspect_ratio_2": { "$omitEmpty": { "$ref": "vars.zealmanRatio" } },
+                  "value": { "$omitEmpty": { "$ref": "request.duration" } },
+                  "seconds": { "$omitEmpty": { "$ref": "request.duration" } }
+                },
+                {
+                  "$indexObject": {
+                    "from": {
+                      "$filter": {
+                        "from": { "$sortByOrder": { "$ref": "request.images" } },
+                        "as": "media",
+                        "where": { "$ne": [{ "$ref": "media.role" }, "mask"] }
+                      }
+                    },
+                    "as": "media",
+                    "prefix": "ref_image_",
+                    "max": 9,
+                    "value": { "$ref": "media.value" }
+                  }
+                },
+                {
+                  "$indexObject": {
+                    "from": { "$sortByOrder": { "$ref": "request.videos" } },
+                    "as": "media",
+                    "prefix": "ref_video_",
+                    "max": 1,
+                    "value": { "$ref": "media.value" }
+                  }
+                },
+                {
+                  "$indexObject": {
+                    "from": { "$sortByOrder": { "$ref": "request.audios" } },
+                    "as": "media",
+                    "prefix": "ref_audio_",
+                    "max": 3,
+                    "value": { "$ref": "media.value" }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "poll": {
+          "method": "GET",
+          "originPath": true,
+          "path": "/api/workflow/result",
+          "query": {
+            "prompt_id": { "$ref": "taskId" }
+          }
+        },
+        "response": {
+          "taskId": {
+            "$coalesce": [
+              { "$ref": "response.prompt_id" },
+              { "$ref": "taskId" }
+            ]
+          },
+          "status": {
+            "$switch": {
+              "cases": [
+                {
+                  "when": { "$eq": [{ "$ref": "response.success" }, false] },
+                  "then": "failed"
+                },
+                {
+                  "when": { "$eq": [{ "$ref": "response.pending" }, true] },
+                  "then": "processing"
+                },
+                {
+                  "when": { "$eq": [{ "$ref": "response.pending" }, false] },
+                  "then": "succeeded"
+                }
+              ],
+              "default": "pending"
+            }
+          },
+          "videos": {
+            "$map": {
+              "from": {
+                "$filter": {
+                  "from": { "$ref": "response.results" },
+                  "as": "item",
+                  "where": { "$eq": [{ "$ref": "item.type" }, "video"] }
+                }
+              },
+              "as": "item",
+              "in": {
+                "$concat": [
+                  "__ZEALMAN_BASE_URL__",
+                  { "$ref": "item.url" }
+                ]
+              }
+            }
+          },
+          "message": {
+            "$coalesce": [
+              { "$ref": "response.error.message" },
+              { "$ref": "response.error" },
+              { "$ref": "response.message" }
+            ]
+          },
+          "errorPaths": [
+            "error"
+          ],
+          "resultEphemeral": true
+        }
+      },
+      {
+        "id": "custom-zealman-image",
+        "label": "Zealman 面板工作流 · 图像",
+        "capabilities": [
+          "image"
+        ],
+        "scopes": [
+          "user.custom-channel",
+          "canvas",
+          "creation",
+          "agent"
+        ],
+        "baseUrl": "__ZEALMAN_BASE_URL__",
+        "auth": {
+          "type": "header",
+          "header": "X-Zealman-Client",
+          "field": "apiKey",
+          "prefix": ""
+        },
+        "parameters": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "required": true,
+            "mapping": "input_values.prompt",
+            "description": "生图提示词"
+          },
+          {
+            "name": "aspectRatio",
+            "type": "string",
+            "mapping": "input_values.aspect_ratio",
+            "description": "画幅比例"
+          },
+          {
+            "name": "images",
+            "type": "media[]",
+            "mapping": "input_values.ref_image_N",
+            "description": "参考图数组（最多 9 张，映射为 ref_image_0..8）"
+          }
+        ],
+        "variables": [
+          {
+            "name": "zealmanRatio",
+            "value": {
+              "$switch": {
+                "cases": [
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "1:1"] },
+                    "then": "1:1 (Square)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "16:9"] },
+                    "then": "16:9 (Widescreen)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "9:16"] },
+                    "then": "9:16 (Portrait Widescreen)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "4:3"] },
+                    "then": "4:3 (Standard)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "3:4"] },
+                    "then": "3:4 (Portrait Standard)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "3:2"] },
+                    "then": "3:2 (Photo)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "2:3"] },
+                    "then": "2:3 (Portrait Photo)"
+                  },
+                  {
+                    "when": { "$eq": [{ "$ref": "request.aspectRatio" }, "21:9"] },
+                    "then": "21:9 (Ultrawide)"
+                  }
+                ],
+                "default": ""
+              }
+            }
+          }
+        ],
+        "create": {
+          "method": "POST",
+          "originPath": true,
+          "path": "/api/workflow/generate",
+          "body": {
+            "source": "api",
+            "workflow_id": { "$ref": "request.model" },
+            "input_values": {
+              "$merge": [
+                {
+                  "prompt": { "$ref": "request.prompt" },
+                  "aspect_ratio": { "$omitEmpty": { "$ref": "vars.zealmanRatio" } }
+                },
+                {
+                  "$indexObject": {
+                    "from": {
+                      "$filter": {
+                        "from": { "$sortByOrder": { "$ref": "request.images" } },
+                        "as": "media",
+                        "where": { "$ne": [{ "$ref": "media.role" }, "mask"] }
+                      }
+                    },
+                    "as": "media",
+                    "prefix": "ref_image_",
+                    "max": 9,
+                    "value": { "$ref": "media.value" }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "poll": {
+          "method": "GET",
+          "originPath": true,
+          "path": "/api/workflow/result",
+          "query": {
+            "prompt_id": { "$ref": "taskId" }
+          }
+        },
+        "response": {
+          "taskId": {
+            "$coalesce": [
+              { "$ref": "response.prompt_id" },
+              { "$ref": "taskId" }
+            ]
+          },
+          "status": {
+            "$switch": {
+              "cases": [
+                {
+                  "when": { "$eq": [{ "$ref": "response.success" }, false] },
+                  "then": "failed"
+                },
+                {
+                  "when": { "$eq": [{ "$ref": "response.pending" }, true] },
+                  "then": "processing"
+                },
+                {
+                  "when": { "$eq": [{ "$ref": "response.pending" }, false] },
+                  "then": "succeeded"
+                }
+              ],
+              "default": "pending"
+            }
+          },
+          "images": {
+            "$map": {
+              "from": {
+                "$filter": {
+                  "from": { "$ref": "response.results" },
+                  "as": "item",
+                  "where": { "$eq": [{ "$ref": "item.type" }, "image"] }
+                }
+              },
+              "as": "item",
+              "in": {
+                "$concat": [
+                  "__ZEALMAN_BASE_URL__",
+                  { "$ref": "item.url" }
+                ]
+              }
+            }
+          },
+          "message": {
+            "$coalesce": [
+              { "$ref": "response.error.message" },
+              { "$ref": "response.error" },
+              { "$ref": "response.message" }
+            ]
+          },
+          "errorPaths": [
+            "error"
+          ],
+          "resultEphemeral": true
+        }
+      }
+    ]
+  }
+}

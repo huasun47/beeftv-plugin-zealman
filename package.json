@@ -1,0 +1,33 @@
+{
+  "name": "beeftv-plugin-zealman",
+  "version": "1.0.0",
+  "description": "BeefTV 声明式协议插件：直接对接 AutoDL Zealman ComfyUI 控制面板（/api/workflow/generate & /api/workflow/result），免改 ComfyUI 工作流节点，原生支持 MiniMax-H3 等多图/视频/音频参考、画幅比例与时长映射。",
+  "type": "module",
+  "license": "MIT",
+  "author": "huasun47",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/huasun47/beeftv-plugin-zealman.git"
+  },
+  "homepage": "https://github.com/huasun47/beeftv-plugin-zealman#readme",
+  "keywords": [
+    "beeftv",
+    "beeftv-plugin",
+    "zealman",
+    "autodl",
+    "comfyui",
+    "minimax-h3",
+    "video",
+    "image"
+  ],
+  "scripts": {
+    "build": "bun scripts/build-plugin.mjs"
+  },
+  "files": [
+    "manifest.template.json",
+    "channel.example.json",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ]
+}

@@ -1,0 +1,8 @@
+dist/
+node_modules/
+.env
+.env.*
+*.local.json
+*.beeftv-plugin
+.DS_Store
+Thumbs.db
