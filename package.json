@@ -1,7 +1,7 @@
 {
   "name": "beeftv-plugin-zealman",
-  "version": "1.0.0",
-  "description": "BeefTV 声明式协议插件：直接对接 AutoDL Zealman ComfyUI 控制面板（/api/workflow/generate & /api/workflow/result），免改 ComfyUI 工作流节点，原生支持 MiniMax-H3 等多图/视频/音频参考、画幅比例与时长映射。",
+  "version": "2.0.0",
+  "description": "把 AutoDL Zealman ComfyUI 控制面板直接接进 BeefTV：在「连接你的模型服务」里选 Zealman 面板，点拉取模型即可同步全部 API 工作流卡片，原生支持 MiniMax-H3 多图/视频/音频参考、画幅比例与时长映射。",
   "type": "module",
   "license": "MIT",
   "author": "huasun47",
@@ -18,15 +18,42 @@
     "comfyui",
     "minimax-h3",
     "video",
-    "image"
+    "image",
+    "audio"
   ],
+  "beeftv": {
+    "name": "Zealman 面板",
+    "contributes": {
+      "providers": [
+        {
+          "id": "zealman",
+          "label": "Zealman 面板",
+          "module": "./provider.mjs",
+          "capabilities": [
+            "video",
+            "image",
+            "audio"
+          ],
+          "scopes": [
+            "user.custom-channel",
+            "canvas",
+            "creation",
+            "agent"
+          ],
+          "baseUrl": "https://your-zealman-panel.seetacloud.com:8443",
+          "auth": {
+            "type": "none"
+          }
+        }
+      ]
+    }
+  },
   "scripts": {
-    "build": "bun scripts/build-plugin.mjs"
+    "test": "bun test"
   },
   "files": [
-    "manifest.template.json",
-    "channel.example.json",
-    "scripts",
+    "provider.mjs",
+    "lib",
     "README.md",
     "LICENSE"
   ]
